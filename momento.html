@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Architectural Comparison: MongoDB Atlas vs. DynamoDB + Momento L2 Cache</title>
+  <style>
+    :root {
+      --atlas-color: #10aa50;
+      --dynamo-color: #ff9900;
+      --momento-color: #5a67d8;
+      --bg-dark: #050816;
+      --bg-card: #0b1020;
+      --accent: #38bdf8;
+      --text-main: #e5e7eb;
+      --text-muted: #9ca3af;
+      --danger: #f97373;
+      --ok: #4ade80;
+      --border-subtle: #1f2933;
+      --shadow-strong: 0 22px 45px rgba(0,0,0,0.6);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #111827 0, #020617 40%, #000 100%);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .infographic {
+      max-width: 1200px;
+      width: 100%;
+      background: linear-gradient(135deg, #020617 0%, #020617 50%, #0b1120 100%);
+      border-radius: 24px;
+      padding: 28px 28px 24px;
+      box-shadow: var(--shadow-strong);
+      border: 1px solid rgba(148,163,184,0.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .infographic::before {
+      content: "";
+      position: absolute;
+      inset: -40%;
+      background:
+        radial-gradient(circle at 0% 0%, rgba(56,189,248,0.15) 0, transparent 55%),
+        radial-gradient(circle at 100% 0%, rgba(34,197,94,0.18) 0, transparent 60%);
+      opacity: 0.8;
+      pointer-events: none;
+    }
+
+    .infographic-inner {
+      position: relative;
+      z-index: 1;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid rgba(148,163,184,0.3);
+      padding-bottom: 16px;
+    }
+
+    .title-block h1 {
+      margin: 0 0 8px;
+      font-size: 1.8rem;
+      letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-pill {
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(15,118,110,0.2);
+      border: 1px solid rgba(45,212,191,0.6);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #a5f3fc;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .title-pill span.dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #22c55e;
+      box-shadow: 0 0 0 4px rgba(34,197,94,0.35);
+    }
+
+    .subtitle {
+      font-size: 0.87rem;
+      color: var(--text-muted);
+      max-width: 520px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.35);
+      color: #e5e7eb;
+      background: radial-gradient(circle at 0 0, rgba(148,163,184,0.18), transparent 60%);
+    }
+
+    .metric-strip {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .metric-chip {
+      min-width: 150px;
+      padding: 8px 10px;
+      border-radius: 16px;
+      background: rgba(15,23,42,0.9);
+      border: 1px solid rgba(148,163,184,0.4);
+      font-size: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .metric-chip-label {
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      font-size: 0.65rem;
+    }
+
+    .metric-chip-value {
+      font-weight: 600;
+    }
+
+    .metric-chip-value strong {
+      font-weight: 700;
+      color: #f9fafb;
+    }
+
+    .metric-chip-pill {
+      font-size: 0.7rem;
+      padding: 1px 8px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .metric-chip-pill.green {
+      background: rgba(34,197,94,0.18);
+      color: #bbf7d0;
+      border: 1px solid rgba(34,197,94,0.65);
+    }
+
+    .metric-chip-pill.red {
+      background: rgba(239,68,68,0.12);
+      color: #fecaca;
+      border: 1px solid rgba(239,68,68,0.7);
+    }
+
+    .main-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 22px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 960px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .column-card {
+      background: radial-gradient(circle at 0 0, rgba(15,23,42,0.9), rgba(2,6,23,0.95));
+      border-radius: 16px;
+      border: 1px solid rgba(148,163,184,0.3);
+      padding: 16px 14px 14px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .column-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+
+    .col-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .col-title span.icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      background: rgba(15,23,42,0.9);
+    }
+
+    .col-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      max-width: 260px;
+    }
+
+    .col-tag {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border-width: 1px;
+      border-style: solid;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15,23,42,0.85);
+    }
+
+    .col-tag span.dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+    }
+
+    .col-tag.single {
+      border-color: rgba(34,197,94,0.75);
+      color: #bbf7d0;
+    }
+
+    .col-tag.multi {
+      border-color: rgba(239,68,68,0.75);
+      color: #fecaca;
+    }
+
+    .col-tag.single span.dot {
+      background: #22c55e;
+      box-shadow: 0 0 0 4px rgba(34,197,94,0.25);
+    }
+
+    .col-tag.multi span.dot {
+      background: #f97316;
+      box-shadow: 0 0 0 4px rgba(249,115,22,0.3);
+    }
+
+    .highlight-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0,1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+      font-size: 0.75rem;
+    }
+
+    @media (max-width: 960px) {
+      .highlight-row {
+        grid-template-columns: repeat(2, minmax(0,1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .highlight-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .highlight {
+      padding: 8px 9px;
+      border-radius: 12px;
+      background: rgba(15,23,42,0.95);
+      border: 1px solid rgba(148,163,184,0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .highlight-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #9ca3af;
+    }
+
+    .highlight-value {
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .highlight-value.positive {
+      color: #bbf7d0;
+    }
+
+    .highlight-value.negative {
+      color: #fecaca;
+    }
+
+    .highlight-detail {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    /* Atlas diagram */
+    .diagram {
+      margin-top: 2px;
+      border-radius: 14px;
+      padding: 10px 10px 9px;
+      background: radial-gradient(circle at 10% 0, rgba(34,197,94,0.24), transparent 55%),
+                  radial-gradient(circle at 100% 0, rgba(56,189,248,0.18), transparent 65%),
+                  rgba(15,23,42,0.95);
+      border: 1px solid rgba(34,197,94,0.55);
+      font-size: 0.75rem;
+    }
+
+    .diagram-title {
+      font-size: 0.78rem;
+      margin-bottom: 6px;
+      font-weight: 600;
+      color: #bbf7d0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .diagram-title span.bar {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(to right, rgba(34,197,94,0.7), transparent);
+    }
+
+    .diagram-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 6px 0;
+    }
+
+    .diagram-node {
+      flex: 1;
+      text-align: center;
+      padding: 6px 6px;
+      border-radius: 999px;
+      background: rgba(15,23,42,0.9);
+      border: 1px solid rgba(148,163,184,0.4);
+      font-size: 0.74rem;
+    }
+
+    .diagram-node.core {
+      border-color: rgba(34,197,94,0.9);
+      background: radial-gradient(circle at 50% 0, rgba(34,197,94,0.4), rgba(15,23,42,0.95));
+      font-weight: 600;
+      color: #dcfce7;
+    }
+
+    .diagram-arrow {
+      flex: 0 0 50px;
+      text-align: center;
+      font-size: 1rem;
+      color: rgba(226,232,240,0.85);
+    }
+
+    .diagram-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      gap: 8px;
+    }
+
+    .diagram-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .diagram-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(15,23,42,0.9);
+      border: 1px solid rgba(148,163,184,0.5);
+    }
+
+    /* Dynamo + Momento diagram */
+    .diagram.multi {
+      background: radial-gradient(circle at 10% 0, rgba(239,68,68,0.22), transparent 55%),
+                  radial-gradient(circle at 100% 0, rgba(59,130,246,0.18), transparent 60%),
+                  rgba(15,23,42,0.95);
+      border-color: rgba(239,68,68,0.65);
+    }
+
+    .diagram.multiline {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 6px;
+      margin: 6px 0;
+    }
+
+    .diagram-column {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .diagram-node.warn {
+      border-color: rgba(239,68,68,0.9);
+      background: radial-gradient(circle at 0 0, rgba(239,68,68,0.4), rgba(15,23,42,0.95));
+      color: #fee2e2;
+    }
+
+    .diagram-node.cache {
+      border-color: rgba(59,130,246,0.85);
+      background: radial-gradient(circle at 100% 0, rgba(59,130,246,0.35), rgba(15,23,42,0.95));
+      color: #dbeafe;
+    }
+
+    .risk-label {
+      font-size: 0.7rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(239,68,68,0.8);
+      background: rgba(127,29,29,0.6);
+      color: #fecaca;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .risk-label span.icon {
+      font-size: 0.9rem;
+    }
+
+    /* Comparison grid */
+    .comparison-grid {
+      margin-top: 10px;
+      border-radius: 14px;
+      background: rgba(15,23,42,0.9);
+      border: 1px solid rgba(148,163,184,0.35);
+      font-size: 0.74rem;
+      overflow: hidden;
+    }
+
+    .comparison-header {
+      display: grid;
+      grid-template-columns: 1.6fr 1.1fr 1.1fr;
+      background: linear-gradient(to right, rgba(15,23,42,1), rgba(15,23,42,0.95));
+      border-bottom: 1px solid rgba(148,163,184,0.35);
+    }
+
+    .comparison-header div {
+      padding: 7px 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      font-size: 0.68rem;
+      color: #9ca3af;
+    }
+
+    .comparison-header div:nth-child(2) {
+      color: #bbf7d0;
+    }
+
+    .comparison-header div:nth-child(3) {
+      color: #fed7aa;
+    }
+
+    .comparison-row {
+      display: grid;
+      grid-template-columns: 1.6fr 1.1fr 1.1fr;
+      border-bottom: 1px solid rgba(31,41,55,0.8);
+    }
+
+    .comparison-row:last-child {
+      border-bottom: none;
+    }
+
+    .comparison-row div {
+      padding: 7px 10px;
+      border-right: 1px solid rgba(31,41,55,0.8);
+    }
+
+    .comparison-row div:last-child {
+      border-right: none;
+    }
+
+    .row-label {
+      font-weight: 500;
+      color: #e5e7eb;
+    }
+
+    .badge-inline {
+      font-size: 0.68rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.5);
+      display: inline-block;
+      margin-bottom: 3px;
+    }
+
+    .badge-inline.green {
+      border-color: rgba(34,197,94,0.8);
+      color: #bbf7d0;
+    }
+
+    .badge-inline.red {
+      border-color: rgba(239,68,68,0.9);
+      color: #fecaca;
+    }
+
+    .badge-inline.blue {
+      border-color: rgba(59,130,246,0.8);
+      color: #bfdbfe;
+    }
+
+    .comparison-text {
+      color: var(--text-muted);
+    }
+
+    .comparison-text strong {
+      color: #e5e7eb;
+    }
+
+    /* Footer */
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      padding-top: 10px;
+      border-top: 1px dashed rgba(75,85,99,0.8);
+    }
+
+    .footer strong {
+      color: #e5e7eb;
+    }
+
+    .footer-callout {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(34,197,94,0.7);
+      background: radial-gradient(circle at 0 0, rgba(34,197,94,0.25), rgba(15,23,42,0.95));
+      color: #bbf7d0;
+      font-size: 0.7rem;
+    }
+
+    .footer-callout span.icon {
+      font-size: 1rem;
+    }
+
+    @media (max-width: 640px) {
+      .header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .metric-strip {
+        justify-content: flex-start;
+      }
+
+      .comparison-header,
+      .comparison-row {
+        grid-template-columns: 1.5fr 1.2fr 1.2fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <section class="infographic" aria-labelledby="title">
+    <div class="infographic-inner">
+      <!-- Header -->
+      <header class="header">
+        <div class="title-block">
+          <h1 id="title">
+            Architectural Comparison
+            <span class="title-pill">
+              <span class="dot"></span>
+              Playback Marker API · HBO Max–Scale
+            </span>
+          </h1>
+          <p class="subtitle">
+            Comparing a unified <strong>MongoDB Atlas Data Platform</strong> to a split
+            <strong>DynamoDB + Momento L2 cache</strong> stack for storing and serving
+            resume‑watch positions at global streaming scale.
+          </p>
+          <div class="badge-row">
+            <span class="badge">Low‑latency reads/writes</span>
+            <span class="badge">Global consistency</span>
+            <span class="badge">Operational simplicity</span>
+            <span class="badge">Correctness under concurrency</span>
+          </div>
+        </div>
+        <div class="metric-strip">
+          <div class="metric-chip">
+            <div class="metric-chip-label">Critical path</div>
+            <div class="metric-chip-value">
+              <strong>1 write system</strong> vs <strong>2 write systems</strong>
+            </div>
+            <span class="metric-chip-pill green">Fewer failure modes</span>
+          </div>
+          <div class="metric-chip">
+            <div class="metric-chip-label">Consistency risk surface</div>
+            <div class="metric-chip-value">
+              Atlas: <strong>single source of truth</strong><br/>
+              Dynamo + Momento: <strong>cache &amp; DB divergence</strong>
+            </div>
+            <span class="metric-chip-pill red">Extra invalidation + TTL logic</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main columns -->
+      <div class="main-layout">
+        <!-- MongoDB Atlas -->
+        <article class="column-card">
+          <div class="column-header">
+            <div>
+              <div class="col-title" style="color: var(--atlas-color);">
+                <span class="icon" style="border: 1px solid rgba(16,185,129,0.8); color: #a7f3d0;">
+                  ◆
+                </span>
+                MongoDB Atlas Data Platform
+              </div>
+              <p class="col-subtitle">
+                Playback markers are read &amp; written directly from a globally distributed
+                cluster — <strong>no external cache layer</strong>.
+              </p>
+            </div>
+            <div class="col-tag single">
+              <span class="dot"></span>
+              Single system of record
+            </div>
+          </div>
+
+          <div class="highlight-row">
+            <div class="highlight">
+              <div class="highlight-label">Write path</div>
+              <div class="highlight-value positive">Single upsert to Atlas</div>
+              <div class="highlight-detail">
+                One atomic operation updates the marker; no fan‑out writes or cache mutation.
+              </div>
+            </div>
+            <div class="highlight">
+              <div class="highlight-label">Read behavior</div>
+              <div class="highlight-value positive">Hot reads from primary or local replicas</div>
+              <div class="highlight-detail">
+                Indexed lookups on <code>userId + contentId</code> with tuned read concerns.
+              </div>
+            </div>
+            <div class="highlight">
+              <div class="highlight-label">Failure surface</div>
+              <div class="highlight-value positive">Minimal &amp; observable</div>
+              <div class="highlight-detail">
+                Fewer moving parts; failure is mostly “DB unavailable”, not
+                “DB &amp; cache disagree”.
+              </div>
+            </div>
+          </div>
+
+          <div class="diagram">
+            <div class="diagram-title">
+              Atlas‑Native Flow · Marker Write &amp; Resume
+              <span class="bar"></span>
+            </div>
+            <div class="diagram-row">
+              <div class="diagram-node">Client devices<br/><small>TV, mobile, web</small></div>
+              <div class="diagram-arrow">⟶</div>
+              <div class="diagram-node">Playback Marker API<br/><small>stateless service</small></div>
+              <div class="diagram-arrow">⟶</div>
+              <div class="diagram-node core">
+                MongoDB Atlas<br/>
+                <small>global cluster · single truth</small>
+              </div>
+            </div>
+            <div class="diagram-footer">
+              <div>
+                <strong>Guarantee:</strong> last write wins based on app logic,
+                no cache invalidation races.
+              </div>
+              <div class="diagram-badges">
+                <span class="diagram-badge">Atomic upserts</span>
+                <span class="diagram-badge">Global writes &amp; reads</span>
+                <span class="diagram-badge">No L2 cache coherency</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- DynamoDB + Momento -->
+        <article class="column-card">
+          <div class="column-header">
+            <div>
+              <div class="col-title" style="color: var(--dynamo-color);">
+                <span class="icon" style="border: 1px solid rgba(248,250,252,0.35); color: #fed7aa;">
+                  ⚠
+                </span>
+                DynamoDB + Momento L2 Cache
+              </div>
+              <p class="col-subtitle">
+                Reads &amp; writes are split across an L2 cache and DynamoDB —
+                <strong>two systems must remain in sync</strong>.
+              </p>
+            </div>
+            <div class="col-tag multi">
+              <span class="dot"></span>
+              Dual‑system source of truth
+            </div>
+          </div>
+
+          <div class="highlight-row">
+            <div class="highlight">
+              <div class="highlight-label">Write path</div>
+              <div class="highlight-value negative">Multi‑step fan‑out</div>
+              <div class="highlight-detail">
+                DB write + cache set or invalidate; failures can leave stale markers.
+              </div>
+            </div>
+            <div class="highlight">
+              <div class="highlight-label">Read behavior</div>
+              <div class="highlight-value negative">Cache hit vs. miss branches</div>
+              <div class="highlight-detail">
+                Client may read outdated marker unless invalidation is perfectly timed.
+              </div>
+            </div>
+            <div class="highlight">
+              <div class="highlight-label">Failure surface</div>
+              <div class="highlight-value negative">Complex &amp; subtle</div>
+              <div class="highlight-detail">
+                Partial failures, race conditions, and TTL edge‑cases impact correctness.
+              </div>
+            </div>
+          </div>
+
+          <div class="diagram multi">
+            <div class="diagram-title">
+              Split Flow · Marker Write &amp; Resume
+              <span class="bar" style="background: linear-gradient(to right, rgba(239,68,68,0.8), transparent);"></span>
+            </div>
+            <div class="diagram.multiline">
+              <div class="diagram-column">
+                <div class="diagram-node">
+                  Client devices<br/><small>TV, mobile, web</small>
+                </div>
+                <div class="diagram-node">
+                  Playback Marker API<br/><small>stateless service</small>
+                </div>
+              </div>
+              <div class="diagram-column">
+                <div class="diagram-node cache">
+                  Momento L2 Cache<br/><small>read‑through / write‑through</small>
+                </div>
+                <div class="diagram-node cache">
+                  TTL, eviction &amp;<br/>invalidation logic
+                </div>
+              </div>
+              <div class="diagram-column">
+                <div class="diagram-node warn">
+                  DynamoDB<br/><small>authoritative store?</small>
+                </div>
+                <div class="diagram-node warn">
+                  Async updates / retries<br/><small>risk of divergence</small>
+                </div>
+              </div>
+            </div>
+            <div class="diagram-footer">
+              <span class="risk-label">
+                <span class="icon">!</span>
+                Two places to be “right” about last playback position.
+              </span>
+              <div class="diagram-badges">
+                <span class="diagram-badge">Cache stampede risk</span>
+                <span class="diagram-badge">Write ordering issues</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Comparison table -->
+      <section class="comparison-grid" aria-label="Detailed architectural comparison">
+        <div class="comparison-header">
+          <div>Dimension</div>
+          <div>MongoDB Atlas Data Platform</div>
+          <div>DynamoDB + Momento L2 Cache</div>
+        </div>
+
+        <div class="comparison-row">
+          <div class="row-label">System of record</div>
+          <div>
+            <span class="badge-inline green">Single</span>
+            <p class="comparison-text">
+              Playback markers live in <strong>one global cluster</strong>; every read and write
+              hits the same source of truth.
+            </p>
+          </div>
+          <div>
+            <span class="badge-inline red">Split</span>
+            <p class="comparison-text">
+              Marker state is effectively split between <strong>cache and DB</strong>, creating
+              coherence and invalidation challenges.
+            </p>
+          </div>
+        </div>
+
+        <div class="comparison-row">
+          <div class="row-label">Write path complexity</div>
+          <div>
+            <span class="badge-inline green">O(1) operation</span>
+            <p class="comparison-text">
+              Single <strong>upsert</strong> per event; failures are easy to reason about and
+              recover from.
+            </p>
+          </div>
+          <div>
+            <span class="badge-inline red">Multi‑step</span>
+            <p class="comparison-text">
+              DB write + cache update/eviction; <strong>partial success</strong> and
+              retry logic introduce edge cases.
+            </p>
+          </div>
+        </div>
+
+        <div class="comparison-row">
+          <div class="row-label">Consistency under concurrency</div>
+          <div>
+            <span class="badge-inline green">Deterministic</span>
+            <p class="comparison-text">
+              Transactions &amp; atomic operations make <strong>last‑write‑wins semantics</strong>
+              explicit and enforceable.
+            </p>
+          </div>
+          <div>
+            <span class="badge-inline red">Brittle</span>
+            <p class="comparison-text">
+              Parallel requests across devices can see <strong>stale cache entries</strong>
+              even after the DB is updated.
+            </p>
+          </div>
+        </div>
+
+        <div class="comparison-row">
+          <div class="row-label">Latency vs. correctness tradeoff</div>
+          <div>
+            <span class="badge-inline green">Aligned</span>
+            <p class="comparison-text">
+              Low‑latency reads from Atlas replicas without sacrificing
+              <strong>correctness guarantees</strong>.
+            </p>
+          </div>
+          <div>
+            <span class="badge-inline red">Tension</span>
+            <p class="comparison-text">
+              Aggressive caching improves latency but <strong>increases risk</strong> of resuming
+              at the wrong position.
+            </p>
+          </div>
+        </div>
+
+        <div class="comparison-row">
+          <div class="row-label">Operational overhead</div>
+          <div>
+            <span class="badge-inline green">Single platform</span>
+            <p class="comparison-text">
+              One set of metrics, alerts, backups, and scaling levers for the entire marker
+              workload.
+            </p>
+          </div>
+          <div>
+            <span class="badge-inline red">Two stacks</span>
+            <p class="comparison-text">
+              Separate <strong>capacity planning, monitoring, and incident stories</strong> for
+              cache and DB, plus their interactions.
+            </p>
+          </div>
+        </div>
+
+        <div class="comparison-row">
+          <div class="row-label">Failure modes</div>
+          <div>
+            <span class="badge-inline green">Explicit</span>
+            <p class="comparison-text">
+              Failures are mostly “<strong>can’t read/write markers</strong>”, which are surfaced
+              quickly and handled uniformly.
+            </p>
+          </div>
+          <div>
+            <span class="badge-inline red">Hidden</span>
+            <p class="comparison-text">
+              “<strong>Wrong marker</strong> but request succeeded” due to divergence between
+              cache and DB is harder to detect and test.
+            </p>
+          </div>
+        </div>
+
+        <div class="comparison-row">
+          <div class="row-label">Future evolution</div>
+          <div>
+            <span class="badge-inline green">Schema‑flexible</span>
+            <p class="comparison-text">
+              Easy to embed additional metadata (devices, profiles, experiments) in the same
+              document without migrations.
+            </p>
+          </div>
+          <div>
+            <span class="badge-inline blue">More moving parts</span>
+            <p class="comparison-text">
+              Every new field or behavior must be reflected in both <strong>DynamoDB schema</strong>
+              &amp; <strong>cache key/value design</strong>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Footer -->
+      <footer class="footer">
+        <div>
+          <strong>Playback Marker Principle:</strong>
+          the system that serves resume positions should be the same system that owns them.
+        </div>
+        <div class="footer-callout">
+          <span class="icon">✓</span>
+          Atlas keeps the marker path <strong>short, consistent, and observable</strong>.
+        </div>
+      </footer>
+    </div>
+  </section>
+</body>
+</html>
+
+
